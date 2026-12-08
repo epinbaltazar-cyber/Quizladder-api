@@ -11,5 +11,6 @@ router.use('/users', require('./users.routes'));
 router.use('/results', require('./results.routes'));
 router.use('/question-sets', require('./question-set.routes'));
 router.use('/sessions', require('./session.routes'));
+router.use(require('./docs.routes'));
 
 module.exports = router;
