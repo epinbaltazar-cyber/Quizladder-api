@@ -14,7 +14,7 @@ function toJson(questionSet) {
 
 async function list(req, res, next) {
   try {
-    const questionSets = await questionSetService.getAllQuestionSets(req.user.id);
+    const questionSets = await questionSetService.getAllQuestionSets(req.user.user_id);
     res.status(200).json(questionSets.map(toJson));
   } catch (err) {
     next(err);
@@ -24,7 +24,7 @@ async function list(req, res, next) {
 async function get(req, res, next) {
   try {
     const { id } = matchedData(req);
-    const questionSet = await questionSetService.getQuestionSetById(id, req.user.id);
+    const questionSet = await questionSetService.getQuestionSetById(id, req.user.user_id);
     res.status(200).json(toJson(questionSet));
   } catch (err) {
     next(err);
@@ -34,7 +34,7 @@ async function get(req, res, next) {
 async function create(req, res, next) {
   try {
     const data = matchedData(req, { locations: ['body'] });
-    const questionSet = await questionSetService.createQuestionSet(data, req.user.id);
+    const questionSet = await questionSetService.createQuestionSet(data, req.user.user_id);
     res.status(201).json(toJson(questionSet));
   } catch (err) {
     next(err);
@@ -45,7 +45,7 @@ async function update(req, res, next) {
   try {
     const { id } = matchedData(req, { locations: ['params'] });
     const changes = matchedData(req, { locations: ['body'] });
-    const questionSet = await questionSetService.updateQuestionSet(id, changes, req.user.id);
+    const questionSet = await questionSetService.updateQuestionSet(id, changes, req.user.user_id);
     res.status(200).json(toJson(questionSet));
   } catch (err) {
     next(err);
@@ -55,7 +55,7 @@ async function update(req, res, next) {
 async function remove(req, res, next) {
   try {
     const { id } = matchedData(req);
-    await questionSetService.deleteQuestionSet(id, req.user.id);
+    await questionSetService.deleteQuestionSet(id, req.user.user_id);
     res.status(204).end();
   } catch (err) {
     next(err);

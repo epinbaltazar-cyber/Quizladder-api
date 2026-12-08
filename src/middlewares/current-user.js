@@ -7,7 +7,7 @@
 // Controllers and services still read only req.user: nothing else changed this week.
 const token = require('../security/token');
 const userRepository = require('../repositories/user.repository');
-const { unauthorized } = require('../errors/app-error');
+const { unauthorized, forbidden } = require('../errors/app-error');
 
 async function currentUser(req, res, next) {
   const header = req.get('Authorization');
@@ -16,19 +16,23 @@ async function currentUser(req, res, next) {
     return next();
   }
 
-  const [scheme, value] = header.split(' ');
-  if (scheme !== 'Bearer' || !value) {
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+  if (!match) {
     throw unauthorized('Send the header as: Authorization: Bearer <token>.', 'INVALID_TOKEN');
   }
 
   let payload;
   try {
-    payload = token.verify(value);
+    payload = token.verify(match[1]);
   } catch (error) {
     const message = error.name === 'TokenExpiredError'
       ? 'Your login has expired. Log in again.'
       : 'This token is not valid. Log in again.';
     throw unauthorized(message, 'INVALID_TOKEN');
+  }
+
+  if (typeof payload.sub !== 'string' || !/^[1-9]\d*$/.test(payload.sub)) {
+    throw unauthorized('This token is not valid. Log in again.', 'INVALID_TOKEN');
   }
 
   const account = await userRepository.findById(Number(payload.sub));
@@ -39,4 +43,17 @@ async function currentUser(req, res, next) {
   return next();
 }
 
+function requireUser(...roles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      throw unauthorized();
+    }
+    if (roles.length > 0 && !roles.includes(req.user.role)) {
+      throw forbidden();
+    }
+    return next();
+  };
+}
+
 module.exports = currentUser;
+module.exports.requireUser = requireUser;

@@ -3,10 +3,12 @@ const express = require('express');
 const routes = require('./routes');
 const notFound = require('./middlewares/not-found');
 const errorHandler = require('./middlewares/error-handler');
+const currentUser = require('./middlewares/current-user');
 
 const app = express();
 
 app.use(express.json());
+app.use(currentUser);
 
 // Hub Contract: every endpoint lives under /api/v1
 app.use('/api/v1', routes);

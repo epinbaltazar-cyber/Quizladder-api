@@ -15,7 +15,7 @@ const DUMMY_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8.Ii4yWnZb1wB6bS2yGmV5r7Qe4W1a
 
 async function matches(password, passwordHash) {
   const ok = await bcrypt.compare(password, passwordHash || DUMMY_HASH);
-  return Boolean(passwordHash) && ok;     // an account with no password can never log in
+  return Boolean(passwordHash) && Buffer.byteLength(password, 'utf8') <= 72 && ok;
 }
 
 module.exports = { hash, matches };
