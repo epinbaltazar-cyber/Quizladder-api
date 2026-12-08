@@ -4,11 +4,15 @@
 // dashboard, never in a file:  ADMIN_SCHOOL_ID  and  ADMIN_PASSWORD.
 const { User, sequelize } = require('../src/models');
 const password = require('../src/security/password');
+const env = require('../src/config/env');
 
 async function main() {
   const schoolId = process.env.ADMIN_SCHOOL_ID;
   const plain = process.env.ADMIN_PASSWORD;
   if (!schoolId || !plain) {
+    if (env.nodeEnv === 'production') {
+      throw new Error('ADMIN_SCHOOL_ID and ADMIN_PASSWORD must be configured in production.');
+    }
     console.log('create-admin: ADMIN_SCHOOL_ID or ADMIN_PASSWORD is not set. Skipped.');
     return;
   }

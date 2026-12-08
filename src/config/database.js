@@ -3,12 +3,16 @@
 const env = require('./env');
 
 const settings = {
+  url: env.db.url,
   username: env.db.user,
   password: env.db.password,
   database: env.db.name,
   host: env.db.host,
   port: env.db.port,
   dialect: 'postgres',
+  dialectOptions: env.db.ssl
+    ? { ssl: { require: true, rejectUnauthorized: true } }
+    : undefined,
   logging: false,
   // Track seeders in a table, the same way migrations are tracked,
   // so running "db:seed:all" twice does not insert the data twice.

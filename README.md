@@ -35,6 +35,26 @@ npm run db:check
 npm run dev
 ```
 
+## Tests
+
+Run the unit and HTTP test suites with:
+
+```
+npm test
+```
+
+Run them with the line-coverage report and 60% minimum line-coverage gate:
+
+```
+npm run test:coverage
+```
+
+Jest recreates a separate PostgreSQL database named `<DB_NAME>_test`; it does not
+use the development database. Keep a local PostgreSQL instance available and set
+the normal `DB_*` values in `.env`. If you change the seeded demo-account
+password, set `DEMO_PASSWORD` for the test process. Coverage output is written
+under `coverage/`, which is ignored by Git.
+
 ## Environment variables
 
 | Key | Example | Purpose |
@@ -46,9 +66,20 @@ npm run dev
 | DB_NAME | your_game_slug | Database name: your game slug, with underscores |
 | DB_USER | postgres | Database user |
 | DB_PASSWORD | (your own) | Database password. Never commit this. |
+| DATABASE_URL | (optional) | Managed PostgreSQL connection URL; replaces the five `DB_*` connection settings outside tests. |
+| DB_SSL | false | Set to `true` to require verified TLS for PostgreSQL. |
 | JWT_SECRET | 64 random hex characters | Signs login tokens. Keep it secret and use a different value in each environment. |
 | JWT_EXPIRES_IN | 1h | Login-token lifetime. |
 | HUB_API_KEY | dev-hub-key | Key the Library Game Hub sends to read results. The library gives the real one at deployment. |
+| CORS_ORIGINS | http://localhost:5173 | Comma-separated browser origins permitted to read API responses. |
+| ADMIN_SCHOOL_ID | (Render dashboard) | School ID for the first production administrator. |
+| ADMIN_PASSWORD | (Render dashboard) | Password for the first production administrator. Never commit this. |
+| DEMO_PASSWORD | (optional) | Override the seeded demo password used by HTTP tests. |
+
+Render's `start:render` command applies migrations, creates the administrator from
+`ADMIN_SCHOOL_ID` and `ADMIN_PASSWORD`, and starts the API without loading demo
+seeders. Keep the admin password, Hub key, and allowed origins in Render's
+environment settings, not in this repository.
 
 ## Endpoints (Hub Contract v1.2)
 
