@@ -34,4 +34,16 @@ describe('CORS', () => {
     const res = await request(app).options('/api/v1/health').set('Origin', 'http://evil.test').set('Access-Control-Request-Method', 'GET');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  test('requests without an Origin remain available to server clients', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.status).toBe(200);
+  });
+
+  test('Helmet security headers and the trusted proxy setting are enabled', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+    expect(app.get('trust proxy')).toBe(1);
+  });
 });

@@ -81,6 +81,12 @@ test('nested question and choice writes are validated, positioned by the server,
   ]);
   expect(invalid.status).toBe(400);
 
+  const multipleCorrect = await addQuestion(set.id, 'Multiple correct answers', [
+    { choice_text: 'A', is_correct: true },
+    { choice_text: 'B', is_correct: true },
+  ]);
+  expect(multipleCorrect.status).toBe(400);
+
   const first = await addQuestion(set.id, 'First question', [
     { choice_text: 'Wrong', is_correct: false, position: 99 },
     { choice_text: 'Right', is_correct: true, position: 99 },
