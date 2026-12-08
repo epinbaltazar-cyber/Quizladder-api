@@ -81,7 +81,17 @@ Render's `start:render` command applies migrations, creates the administrator fr
 seeders. Keep the admin password, Hub key, and allowed origins in Render's
 environment settings, not in this repository.
 
-## Endpoints (Hub Contract v1.2)
+## Interactive API documentation
+
+Start the API with `npm run dev`, then open the public Swagger UI at
+`http://localhost:3001/api/v1/docs/`. The OpenAPI 3 document is also available
+as JSON at `http://localhost:3001/api/v1/openapi.json`.
+
+To try a protected endpoint, call `POST /api/v1/auth/login`, click **Authorize**
+in Swagger UI, and paste the returned token. The docs pages do not require a
+token.
+
+## Endpoints (Hub Contract v1.3)
 
 Base URL: `http://localhost:3001/api/v1`
 

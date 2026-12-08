@@ -6,7 +6,6 @@ const helmet = require('helmet');
 const routes = require('./routes');
 const notFound = require('./middlewares/not-found');
 const errorHandler = require('./middlewares/error-handler');
-const currentUser = require('./middlewares/current-user');
 const env = require('./config/env');
 
 const app = express();
@@ -28,7 +27,6 @@ app.use(cors({
 }));
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 app.use(express.json());
-app.use(currentUser);
 
 // Hub Contract: every endpoint lives under /api/v1
 app.use('/api/v1', routes);
