@@ -258,6 +258,13 @@ test('question event hides correctness and server scores the roller from the sel
   expect(wrongRoller.status).toBe(409);
   expect(wrongRoller.body.error.code).toBe('NOT_YOUR_TURN');
 
+  const unseated = await request(app)
+    .post(`/api/v1/sessions/${game.code}/answers`)
+    .set('Authorization', hostToken)
+    .send({ question_id: question.question_id, choice_id: correctChoice.choice_id });
+  expect(unseated.status).toBe(403);
+  expect(await Answer.count({ where: { player_id: game.first.player_id, question_id: question.question_id } })).toBe(0);
+
   const invalid = await request(app)
     .post(`/api/v1/sessions/${game.code}/answers`)
     .set('Authorization', playerOneToken)
