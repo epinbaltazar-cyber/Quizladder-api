@@ -46,6 +46,8 @@ npm run dev
 | DB_NAME | your_game_slug | Database name: your game slug, with underscores |
 | DB_USER | postgres | Database user |
 | DB_PASSWORD | (your own) | Database password. Never commit this. |
+| JWT_SECRET | 64 random hex characters | Signs login tokens. Keep it secret and use a different value in each environment. |
+| JWT_EXPIRES_IN | 1h | Login-token lifetime. |
 | HUB_API_KEY | dev-hub-key | Key the Library Game Hub sends to read results. The library gives the real one at deployment. |
 
 ## Endpoints (Hub Contract v1.2)
@@ -57,6 +59,23 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /health | Is the API up and can it reach the database? | 200 (503 when the database is down) |
 | GET | /game-info | Slug, name, group, developer, description, player limits, version | 200 |
 | GET | /results | Finished games, every player, and the top 3. Needs the `X-Hub-Key` header. Optional `?since=` | 200 (401 without the key) |
+| POST | /auth/register | Create a PLAYER account | 201 |
+| POST | /auth/login | Exchange a school ID and password for a JWT | 200 (401 for either invalid credential) |
+| GET | /auth/me | Read the account represented by a bearer token | 200 (401 without a valid token) |
+| GET | /users | List accounts (ADMIN only) | 200 (401/403 otherwise) |
+| PATCH | /users/:id/role | Change an account role (ADMIN only) | 200 (409 when changing your own role) |
+
+### Demo accounts
+
+The local seed data creates school IDs `2099-0001` through `2099-0004`; `2099-0004`
+is a local-only administrator. Their shared development password is
+`Aklat-Demo-2026`. Seeded accounts are for local development only; never deploy
+those credentials or seed data to a live environment. New registrations always
+receive the `PLAYER` role.
+
+Send authenticated requests with `Authorization: Bearer <token>`. Tokens are
+signed, not encrypted; never put passwords or other sensitive information in a
+token payload.
 
 ## What "completed" means in my game
 

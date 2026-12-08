@@ -6,35 +6,35 @@ const { notFound, forbidden, badRequest } = require('../errors/app-error');
  * Question Set Service
  */
 const getAllQuestionSets = async (userId) => {
-  return await questionSetRepo.findAllByUser(userId);
+  return questionSetRepo.findAllByHost(userId);
 };
 
 const getQuestionSetById = async (setId, userId) => {
   const set = await questionSetRepo.findById(setId);
   if (!set) {
-    throw notFound('Question set not found');
+    throw notFound('QUESTION_SET_NOT_FOUND', 'Question set not found');
   }
-  if (set.ownerId !== userId) {
+  if (set.host_id !== userId) {
     throw forbidden('You do not have access to this question set');
   }
   return set;
 };
 
 const createQuestionSet = async (data, userId) => {
-  if (!data.title || !data.questions || data.questions.length === 0) {
-    throw badRequest('Title and at least one question are required');
+  if (!data.title) {
+    throw badRequest('INVALID_QUESTION_SET', 'A title is required.');
   }
-  return await questionSetRepo.create({ ...data, ownerId: userId });
+  return questionSetRepo.create({ ...data, host_id: userId });
 };
 
 const updateQuestionSet = async (setId, data, userId) => {
   const set = await getQuestionSetById(setId, userId);
-  return await questionSetRepo.update(set.id, data);
+  return questionSetRepo.update(set, data);
 };
 
 const deleteQuestionSet = async (setId, userId) => {
   const set = await getQuestionSetById(setId, userId);
-  return await questionSetRepo.delete(set.id);
+  return questionSetRepo.remove(set);
 };
 
 module.exports = {
