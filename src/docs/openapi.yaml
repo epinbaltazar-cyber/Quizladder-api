@@ -46,6 +46,16 @@ components:
               details:
                 - field: title
                   message: title must be 3 to 150 characters long
+    InvalidSince:
+      description: The since query value is not a valid date and time
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: INVALID_SINCE
+              message: since must be a date and time, for example 2026-10-20T00:00:00Z.
     Unauthorized:
       description: No login, or the token is not valid
       content:
@@ -72,12 +82,20 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: NOT_FOUND
+              message: The requested resource does not exist.
     Conflict:
       description: Well formed and allowed, but it clashes with the current state
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: CONFLICT
+              message: The requested action conflicts with the current resource state.
   schemas:
     Error:
       type: object
@@ -106,9 +124,11 @@ components:
                     type: string
     User:
       type: object
+      required: [user_id, school_id, full_name, email, role, created_at]
       properties:
         user_id:
           type: integer
+          minimum: 1
           example: 1
         school_id:
           type: string
@@ -125,8 +145,12 @@ components:
             - PLAYER
             - HOST
             - ADMIN
+        created_at:
+          type: string
+          format: date-time
     Meta:
       type: object
+      required: [page, limit, total, pages]
       properties:
         page:
           type: integer
@@ -142,11 +166,15 @@ components:
           example: 3
     QuestionSet:
       type: object
+      required: [id, title, subject, is_public, host_id, cover_url, created_at]
       properties:
         id:
           type: integer
+          minimum: 1
+          example: 12
         title:
           type: string
+          example: World Literature
         subject:
           type: string
           nullable: true
@@ -166,23 +194,30 @@ components:
             $ref: "#/components/schemas/Question"
     Question:
       type: object
+      required: [question_id, set_id, question_text, tier, position]
       properties:
         question_id:
           type: integer
+          minimum: 1
         set_id:
           type: integer
+          minimum: 1
         question_text:
           type: string
+          maxLength: 2000
         tier:
           type: integer
+          minimum: 1
         position:
           type: integer
+          minimum: 1
         choices:
           type: array
           items:
             $ref: "#/components/schemas/QuestionChoice"
     QuestionChoice:
       type: object
+      required: [choice_id, choice_text, is_correct, position]
       properties:
         choice_id:
           type: integer
@@ -204,6 +239,7 @@ components:
           type: boolean
     GameplayPlayer:
       type: object
+      required: [player_id, nickname, avatar, position, finish_order, finished_at]
       properties:
         player_id:
           type: integer
@@ -225,6 +261,21 @@ components:
           nullable: true
     GameSession:
       type: object
+      required:
+        - code
+        - set_id
+        - status
+        - max_players
+        - current_position
+        - current_player_id
+        - turn_started_at
+        - question_started_at
+        - pending_event_type
+        - pending_event_tile
+        - last_roll
+        - started_at
+        - ended_at
+        - players
       properties:
         code:
           type: string
@@ -244,6 +295,14 @@ components:
         current_player_id:
           type: integer
           nullable: true
+        turn_started_at:
+          type: string
+          format: date-time
+          nullable: true
+        question_started_at:
+          type: string
+          format: date-time
+          nullable: true
         pending_event_type:
           type: string
           nullable: true
@@ -253,6 +312,16 @@ components:
           nullable: true
         last_roll:
           type: integer
+          nullable: true
+          minimum: 1
+          maximum: 6
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
           nullable: true
         players:
           type: array
@@ -326,6 +395,7 @@ components:
           maximum: 6
     RollResult:
       type: object
+      required: [state, roll, moved_player_id, final_position]
       properties:
         state:
           $ref: "#/components/schemas/GameSession"
@@ -337,6 +407,353 @@ components:
           type: integer
         final_position:
           type: integer
+          minimum: 1
+          maximum: 100
+    HealthResponse:
+      type: object
+      required: [status, service, version, database, uptime_seconds, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          type: string
+          example: quizladder-api
+        version:
+          type: string
+          example: 1.0.0
+        database:
+          type: string
+          enum: [up, down]
+        uptime_seconds:
+          type: integer
+          minimum: 0
+        timestamp:
+          type: string
+          format: date-time
+    GameInfo:
+      type: object
+      required: [slug, name, team, developer, description, min_players, max_players, version]
+      properties:
+        slug:
+          type: string
+          example: quizladder
+        name:
+          type: string
+          example: Quizladder
+        team:
+          type: string
+          example: "8"
+        developer:
+          type: string
+          example: epinbaltazar-cyber
+        description:
+          type: string
+          example: A campus-based quiz survival and strategy game API.
+        min_players:
+          type: integer
+          minimum: 1
+          example: 1
+        max_players:
+          type: integer
+          minimum: 1
+          example: 30
+        version:
+          type: string
+          example: 1.0.0
+    RegisterRequest:
+      type: object
+      required: [school_id, full_name, email, password]
+      properties:
+        school_id:
+          type: string
+          pattern: '^\d{4}-\d{4}$'
+          example: 2099-3001
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: Nina Cruz
+        email:
+          type: string
+          format: email
+          example: nina@aklatarena.test
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: Must include at least one letter and one number; maximum 72 UTF-8 bytes.
+          example: Libro-2026
+    LoginRequest:
+      type: object
+      required: [school_id, password]
+      properties:
+        school_id:
+          type: string
+          example: 2099-0001
+        password:
+          type: string
+          example: Aklat-Demo-2026
+    LoginResponse:
+      type: object
+      required: [token, token_type, expires_in, user]
+      properties:
+        token:
+          type: string
+          description: JWT access token.
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          minimum: 1
+          description: Token lifetime in seconds.
+          example: 3600
+        user:
+          $ref: "#/components/schemas/User"
+    UserResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    UsersResponse:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+    UpdateUserRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [PLAYER, HOST, ADMIN]
+          example: HOST
+    QuestionSetCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 150
+          example: World Literature
+        subject:
+          type: string
+          maxLength: 60
+          nullable: true
+          example: Literature
+        is_public:
+          type: boolean
+          example: false
+    QuestionSetUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 150
+          example: World Literature, revised
+        subject:
+          type: string
+          maxLength: 60
+          nullable: true
+          example: Literature
+        is_public:
+          type: boolean
+          example: true
+    PaginatedQuestionSets:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionSet"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    CreateQuestionRequest:
+      type: object
+      required: [question_text, choices]
+      properties:
+        question_text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Who wrote Pride and Prejudice?
+        tier:
+          type: integer
+          minimum: 1
+          example: 2
+        choices:
+          type: array
+          minItems: 1
+          description: Exactly one choice must have is_correct set to true.
+          items:
+            $ref: "#/components/schemas/QuestionChoiceInput"
+          example:
+            - choice_text: Jane Austen
+              is_correct: true
+            - choice_text: Charlotte Bronte
+              is_correct: false
+    UpdateQuestionRequest:
+      type: object
+      minProperties: 1
+      properties:
+        question_text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Who wrote Pride and Prejudice?
+        tier:
+          type: integer
+          minimum: 1
+          example: 2
+        choices:
+          type: array
+          minItems: 1
+          description: If supplied, exactly one choice must have is_correct set to true.
+          items:
+            $ref: "#/components/schemas/QuestionChoiceInput"
+          example:
+            - choice_text: Jane Austen
+              is_correct: true
+            - choice_text: Charlotte Bronte
+              is_correct: false
+    QuestionListResponse:
+      type: array
+      items:
+        $ref: "#/components/schemas/Question"
+    FinishedResultPlayer:
+      type: object
+      required: [rank, school_id, nickname, score, completed]
+      properties:
+        rank:
+          type: integer
+          nullable: true
+          description: Equal scores share a rank; unfinished players have no rank.
+        school_id:
+          type: string
+        nickname:
+          type: string
+        score:
+          type: integer
+        completed:
+          type: boolean
+    PodiumEntry:
+      type: object
+      required: [rank, school_id, nickname, score]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 3
+        school_id:
+          type: string
+        nickname:
+          type: string
+        score:
+          type: integer
+    FinishedGame:
+      type: object
+      required: [session_code, started_at, ended_at, players, podium]
+      properties:
+        session_code:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinishedResultPlayer"
+        podium:
+          type: array
+          items:
+            $ref: "#/components/schemas/PodiumEntry"
+    ResultsResponse:
+      type: object
+      required: [game, developer, generated_at, results]
+      properties:
+        game:
+          type: string
+          example: quizladder
+        developer:
+          type: string
+          example: epinbaltazar-cyber
+        generated_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinishedGame"
+    UpdateQuestionPositionRequest:
+      type: object
+      required: [current_position]
+      properties:
+        current_position:
+          type: integer
+          minimum: 1
+          example: 2
+    AnswerResult:
+      type: object
+      required: [is_correct, outcome, player, state]
+      properties:
+        is_correct:
+          type: boolean
+        outcome:
+          type: string
+          enum: [CORRECT, WRONG]
+        player:
+          $ref: "#/components/schemas/GameplayPlayer"
+        state:
+          $ref: "#/components/schemas/GameSession"
+    PunishmentResult:
+      type: object
+      required: [target, deduction, state]
+      properties:
+        target:
+          $ref: "#/components/schemas/GameplayPlayer"
+        deduction:
+          type: integer
+          minimum: 1
+          maximum: 6
+        state:
+          $ref: "#/components/schemas/GameSession"
+    LeaderboardPlayer:
+      allOf:
+        - $ref: "#/components/schemas/GameplayPlayer"
+        - type: object
+          required: [rank]
+          properties:
+            rank:
+              type: integer
+              nullable: true
+              description: Unfinished players have a null rank.
+    LeaderboardResponse:
+      type: object
+      required: [code, status, players]
+      properties:
+        code:
+          type: string
+          pattern: '^\d{6}$'
+        status:
+          type: string
+          enum: [LOBBY, RUNNING, CLOSED]
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardPlayer"
 paths:
   /health:
     get:
@@ -348,15 +765,28 @@ paths:
           description: Up
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
               example:
                 status: ok
-                service: aklat-arena-api
-                version: 1.4.0
+                service: quizladder-api
+                version: 1.0.0
                 database: up
                 uptime_seconds: 42
                 timestamp: 2026-11-25T02:00:00.000Z
         "503":
           description: The database cannot be reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: degraded
+                service: quizladder-api
+                version: 1.0.0
+                database: down
+                uptime_seconds: 42
+                timestamp: 2026-11-25T02:00:00.000Z
   /game-info:
     get:
       tags:
@@ -367,14 +797,16 @@ paths:
           description: The game card
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/GameInfo"
               example:
-                slug: your-game-slug
-                name: Your Game
-                team: Your group (3-1)
-                developer: your-github-username
-                description: One sentence.
-                min_players: 2
-                max_players: 60
+                slug: quizladder
+                name: Quizladder
+                team: "8"
+                developer: epinbaltazar-cyber
+                description: A campus-based quiz survival and strategy game API.
+                min_players: 1
+                max_players: 30
                 version: 1.0.0
   /results:
     get:
@@ -393,11 +825,41 @@ paths:
       responses:
         "200":
           description: The finished games
-          oldest first: null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultsResponse"
+              example:
+                game: quizladder
+                developer: epinbaltazar-cyber
+                generated_at: 2026-11-25T02:00:00.000Z
+                results:
+                  - session_code: "482193"
+                    started_at: 2026-11-25T01:30:00.000Z
+                    ended_at: 2026-11-25T01:58:00.000Z
+                    players:
+                      - rank: 1
+                        school_id: 2099-0001
+                        nickname: Maria
+                        score: 120
+                        completed: true
+                    podium:
+                      - rank: 1
+                        school_id: 2099-0001
+                        nickname: Maria
+                        score: 120
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/InvalidSince"
         "401":
           description: The X-Hub-Key header is missing or wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: HUB_KEY_REQUIRED
+                  message: Send the library key in the X-Hub-Key header.
   /auth/register:
     post:
       tags:
@@ -409,46 +871,39 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - school_id
-                - full_name
-                - email
-                - password
-              properties:
-                school_id:
-                  type: string
-                  pattern: ^\d{4}-\d{4}$
-                  example: 2099-3001
-                full_name:
-                  type: string
-                  minLength: 2
-                  maxLength: 100
-                  example: Nina Cruz
-                email:
-                  type: string
-                  format: email
-                  example: nina@aklatarena.test
-                password:
-                  type: string
-                  minLength: 8
-                  maxLength: 72
-                  description: At least one letter and one number
-                  example: Libro-2026
+              $ref: "#/components/schemas/RegisterRequest"
+            example:
+              school_id: 2099-3001
+              full_name: Nina Cruz
+              email: nina@aklatarena.test
+              password: Libro-2026
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  user:
-                    $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/UserResponse"
+              example:
+                user:
+                  user_id: 2
+                  school_id: 2099-3001
+                  full_name: Nina Cruz
+                  email: nina@aklatarena.test
+                  role: PLAYER
+                  created_at: 2026-11-25T02:00:00.000Z
         "400":
           $ref: "#/components/responses/BadRequest"
         "409":
           description: SCHOOL_ID_TAKEN or EMAIL_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: SCHOOL_ID_TAKEN
+                  message: An account already uses this school ID.
   /auth/login:
     post:
       tags:
@@ -459,22 +914,17 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - school_id
-                - password
-              properties:
-                school_id:
-                  type: string
-                  example: 2099-0001
-                password:
-                  type: string
-                  example: Aklat-Demo-2026
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              school_id: 2099-0001
+              password: Aklat-Demo-2026
       responses:
         "200":
           description: Logged in
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
               example:
                 token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sig
                 token_type: Bearer
@@ -485,6 +935,7 @@ paths:
                   full_name: Maria Ong
                   email: maria.ong@aklatarena.test
                   role: HOST
+                  created_at: 2026-11-25T02:00:00.000Z
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -506,10 +957,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  user:
-                    $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/UserResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /users:
@@ -525,12 +973,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  users:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/UsersResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -554,19 +997,16 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - role
-              properties:
-                role:
-                  type: string
-                  enum:
-                    - PLAYER
-                    - HOST
-                    - ADMIN
+              $ref: "#/components/schemas/UpdateUserRoleRequest"
+            example:
+              role: HOST
       responses:
         "200":
           description: Updated account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -575,6 +1015,14 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           description: An administrator cannot change their own role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: CANNOT_CHANGE_OWN_ROLE
+                  message: An administrator cannot change their own role.
   /question-sets:
     get:
       tags:
@@ -601,6 +1049,8 @@ paths:
           description: Case-insensitive search over title and subject
           schema:
             type: string
+            minLength: 1
+            maxLength: 100
         - name: sort
           in: query
           schema:
@@ -617,18 +1067,13 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/QuestionSet"
-                  meta:
-                    $ref: "#/components/schemas/Meta"
+                $ref: "#/components/schemas/PaginatedQuestionSets"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags:
         - Question Bank
@@ -640,25 +1085,32 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [title]
-              properties:
-                title:
-                  type: string
-                  minLength: 3
-                  maxLength: 150
-                subject:
-                  type: string
-                  maxLength: 60
-                is_public:
-                  type: boolean
+              $ref: "#/components/schemas/QuestionSetCreateRequest"
+            example:
+              title: World Literature
+              subject: Literature
+              is_public: false
       responses:
         "201":
           description: Created question set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
+              example:
+                id: 12
+                title: World Literature
+                subject: Literature
+                is_public: false
+                host_id: 3
+                cover_url: null
+                created_at: 2026-11-25T02:00:00.000Z
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /question-sets/{id}:
     parameters:
       - name: id
@@ -683,6 +1135,10 @@ paths:
       responses:
         "200":
           description: Question set, optionally with nested questions and choices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -702,25 +1158,32 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                subject:
-                  type: string
-                is_public:
-                  type: boolean
+              $ref: "#/components/schemas/QuestionSetUpdateRequest"
+            example:
+              title: World Literature, revised
+              subject: Literature
+              is_public: true
       responses:
         "200":
           description: Updated question set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       tags:
         - Question Bank
@@ -730,12 +1193,20 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /question-sets/{id}/questions:
     parameters:
       - name: id
@@ -753,6 +1224,29 @@ paths:
       responses:
         "200":
           description: Questions ordered by server-assigned position
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionListResponse"
+              example:
+                - question_id: 51
+                  set_id: 12
+                  question_text: Who wrote Pride and Prejudice?
+                  tier: 2
+                  position: 1
+                  choices:
+                    - choice_id: 204
+                      choice_text: Jane Austen
+                      is_correct: true
+                      position: 1
+                    - choice_id: 205
+                      choice_text: Charlotte Bronte
+                      is_correct: false
+                      position: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -768,30 +1262,40 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [question_text, choices]
-              properties:
-                question_text:
-                  type: string
-                tier:
-                  type: integer
-                  minimum: 1
-                choices:
-                  type: array
-                  minItems: 1
-                  items:
-                    $ref: "#/components/schemas/QuestionChoiceInput"
+              $ref: "#/components/schemas/CreateQuestionRequest"
+            example:
+              question_text: Who wrote Pride and Prejudice?
+              tier: 2
+              choices:
+                - choice_text: Jane Austen
+                  is_correct: true
+                - choice_text: Charlotte Bronte
+                  is_correct: false
       responses:
         "201":
           description: Created question with ordered choices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
         "400":
           description: Invalid question or the choices do not have exactly one correct answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /question-sets/{id}/questions/{questionId}:
     parameters:
       - name: id
@@ -817,27 +1321,36 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                question_text:
-                  type: string
-                tier:
-                  type: integer
-                choices:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/QuestionChoiceInput"
+              $ref: "#/components/schemas/UpdateQuestionRequest"
+            example:
+              question_text: Who wrote Pride and Prejudice?
+              tier: 2
+              choices:
+                - choice_text: Jane Austen
+                  is_correct: true
+                - choice_text: Charlotte Bronte
+                  is_correct: false
       responses:
         "200":
           description: Updated question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       tags:
         - Question Bank
@@ -847,12 +1360,20 @@ paths:
       responses:
         "204":
           description: Deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /question-sets/{id}/cover:
     put:
       tags:
@@ -878,12 +1399,20 @@ paths:
                 cover:
                   type: string
                   format: binary
-                  description: One PNG or JPEG up to 1 MB
+                  description: Select one PNG or JPEG image up to 1 MB.
       responses:
         "200":
           description: Updated question set with public cover_url
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionSet"
         "400":
           description: Missing or invalid image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -892,8 +1421,16 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: The set is already used by a game and is frozen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "413":
           description: Image exceeds 1 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /sessions:
     get:
       tags:
@@ -912,8 +1449,12 @@ paths:
                   message:
                     type: string
                     example: Session routes endpoint active
+              example:
+                message: Session routes endpoint active
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags:
         - Gameplay
@@ -926,6 +1467,9 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CreateGameSession"
+            example:
+              set_id: 12
+              max_players: 4
       responses:
         "201":
           description: Lobby created with a unique six-digit code
@@ -933,8 +1477,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameSession"
+              example:
+                code: "482193"
+                set_id: 12
+                status: LOBBY
+                max_players: 4
+                current_position: 1
+                current_player_id: null
+                turn_started_at: null
+                question_started_at: null
+                pending_event_type: null
+                pending_event_tile: null
+                last_roll: null
+                started_at: null
+                ended_at: null
+                players: []
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -962,6 +1523,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameSession"
+              example:
+                code: "482193"
+                set_id: 12
+                status: RUNNING
+                max_players: 4
+                current_position: 1
+                current_player_id: 7
+                turn_started_at: 2026-11-25T02:00:00.000Z
+                question_started_at: 2026-11-25T02:00:00.000Z
+                pending_event_type: null
+                pending_event_tile: null
+                last_roll: null
+                started_at: 2026-11-25T02:00:00.000Z
+                ended_at: null
+                players: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -979,17 +1557,20 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [current_position]
-              properties:
-                current_position:
-                  type: integer
-                  minimum: 1
+              $ref: "#/components/schemas/UpdateQuestionPositionRequest"
+            example:
+              current_position: 2
       responses:
         "200":
           description: Updated game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1016,6 +1597,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/JoinGameSession"
+            example:
+              nickname: Maria
       responses:
         "201":
           description: Player seat with server-assigned avatar and tile
@@ -1025,6 +1608,8 @@ paths:
                 $ref: "#/components/schemas/GameplayPlayer"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1048,6 +1633,14 @@ paths:
       responses:
         "200":
           description: Running game state with the first roller selected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1075,6 +1668,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RollResult"
+              example:
+                state:
+                  code: "482193"
+                  set_id: 12
+                  status: RUNNING
+                  max_players: 4
+                  current_position: 1
+                  current_player_id: 7
+                  turn_started_at: 2026-11-25T02:00:00.000Z
+                  question_started_at: null
+                  pending_event_type: QUESTION
+                  pending_event_tile: 7
+                  last_roll: 6
+                  started_at: 2026-11-25T02:00:00.000Z
+                  ended_at: null
+                  players: []
+                roll: 6
+                moved_player_id: 7
+                final_position: 7
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1102,6 +1718,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameplayQuestion"
+              example:
+                question_id: 51
+                question_text: Who wrote Pride and Prejudice?
+                position: 1
+                expires_at: 2026-11-25T02:00:15.000Z
+                choices:
+                  - choice_id: 204
+                    choice_text: Jane Austen
+                    position: 1
+                  - choice_id: 205
+                    choice_text: Charlotte Bronte
+                    position: 2
+                  - choice_id: 206
+                    choice_text: Mary Shelley
+                    position: 3
+                  - choice_id: 207
+                    choice_text: Virginia Woolf
+                    position: 4
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1128,11 +1766,20 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SubmitGameplayAnswer"
+            example:
+              question_id: 51
+              choice_id: 204
       responses:
         "200":
           description: Server-checked answer, tile adjustment, and updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1159,11 +1806,20 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SubmitGameplayAnswer"
+            example:
+              question_id: 51
+              choice_id: 204
       responses:
         "200":
           description: Server-checked answer and updated game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1190,11 +1846,20 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SubmitPunishment"
+            example:
+              target_player_id: 8
+              deduction: 3
       responses:
         "200":
           description: Punishment result and updated state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PunishmentResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1225,6 +1890,14 @@ paths:
       responses:
         "200":
           description: Players ordered by finish order, then current tile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1246,6 +1919,14 @@ paths:
       responses:
         "200":
           description: Closed game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
