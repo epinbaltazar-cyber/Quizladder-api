@@ -1,7 +1,11 @@
 // The single place that maps URLs to route files.
 const { Router } = require('express');
+const currentUser = require('../middlewares/current-user');
 
 const router = Router();
+
+router.use(require('./docs.routes'));
+router.use(currentUser);
 
 // Hub Contract endpoints
 router.use('/health', require('./health.routes'));
@@ -11,6 +15,5 @@ router.use('/users', require('./users.routes'));
 router.use('/results', require('./results.routes'));
 router.use('/question-sets', require('./question-set.routes'));
 router.use('/sessions', require('./session.routes'));
-router.use(require('./docs.routes'));
 
 module.exports = router;
