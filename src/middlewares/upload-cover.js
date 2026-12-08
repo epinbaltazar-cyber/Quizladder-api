@@ -4,6 +4,7 @@
 //   only PNG or JPEG, at most 1 MB, and a file name WE choose (never the client's).
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs').promises;
 const multer = require('multer');
 const { badRequest, AppError } = require('../errors/app-error');
 
@@ -32,7 +33,26 @@ function uploadCover(req, res, next) {
     }
     if (error) return next(error);          // our own INVALID_FILE_TYPE, or a disk problem
     if (!req.file) return next(badRequest('COVER_REQUIRED', 'send one picture in the form field "cover"'));
-    return next();
+
+    fs.readFile(req.file.path)
+      .then((contents) => {
+        const validPng = req.file.mimetype === 'image/png'
+          && contents.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+        const validJpeg = req.file.mimetype === 'image/jpeg'
+          && contents[0] === 0xff && contents[1] === 0xd8 && contents[2] === 0xff;
+        if (validPng || validJpeg) return next();
+
+        return fs.unlink(req.file.path)
+          .then(() => next(badRequest('INVALID_FILE_CONTENT', 'cover content must be a PNG or JPEG picture')));
+      })
+      .catch(async (readError) => {
+        try {
+          await fs.unlink(req.file.path);
+        } catch (cleanupError) {
+          if (cleanupError.code !== 'ENOENT') return next(cleanupError);
+        }
+        return next(readError);
+      });
   });
 }
 

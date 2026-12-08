@@ -74,10 +74,11 @@ module.exports = {
 
     await queryInterface.bulkInsert(
       'questions',
-      questionData.map(({ question_text, tier }) => ({
+      questionData.map(({ question_text, tier }, index) => ({
         set_id: questionSet.set_id,
         question_text,
         tier,
+        position: index + 1,
         created_at: startedAt,
       }))
     );
@@ -92,9 +93,10 @@ module.exports = {
     const questionIds = new Map(questions.map((question) => [question.question_text, question.question_id]));
 
     const choicesToCreate = questionData.flatMap((question) =>
-      question.choices.map((choice) => ({
+      question.choices.map((choice, index) => ({
         question_id: questionIds.get(question.question_text),
         ...choice,
+        position: index + 1,
       }))
     );
     await queryInterface.bulkInsert('choices', choicesToCreate);

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d75b6d2b-4e8d-4c79-9daa-2ff0266a26b5",
     "name": "Quizladder API",
-    "description": "Authentication and role-based account checks. Demo credentials are for local development only.",
+    "description": "Authentication, role-based account checks, and the M2 question-bank API. Demo credentials are for local development only.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,7 +12,9 @@
     { "key": "playerToken", "value": "" },
     { "key": "newPlayerToken", "value": "" },
     { "key": "newPlayerId", "value": "" },
-    { "key": "wrongLoginBody", "value": "" }
+    { "key": "wrongLoginBody", "value": "" },
+    { "key": "questionSetId", "value": "" },
+    { "key": "questionId", "value": "" }
   ],
   "item": [
     {
@@ -351,6 +353,152 @@
             "url": "{{baseUrl}}/auth/login"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('login credentials must be text', () => pm.response.to.have.status(400));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Question Bank (M2)",
+      "item": [
+        {
+          "name": "Create question set",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Postman Question Bank {{$timestamp}}\",\"subject\":\"Science\"}"
+            },
+            "url": "{{baseUrl}}/question-sets"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('question set created', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().id).to.be.a('number'); });", "pm.collectionVariables.set('questionSetId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "List question sets (pagination and search)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets?page=1&limit=10&q=Postman&sort=title&order=asc"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('question-set list uses pagination envelope', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data).to.be.an('array'); pm.expect(pm.response.json().meta).to.include.all.keys('page', 'limit', 'total', 'pages'); });"] } }]
+        },
+        {
+          "name": "Reject unsafe question-set sort",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets?sort=host_id"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('unsupported sort field is rejected', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Create question with choices",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question_text\":\"Which planet is known as the Red Planet?\",\"tier\":1,\"choices\":[{\"choice_text\":\"Mars\",\"is_correct\":true},{\"choice_text\":\"Venus\",\"is_correct\":false}]}"
+            },
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/questions"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('question and choices created together', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().choices).to.have.length(2); pm.expect(pm.response.json().position).to.eql(1); });", "pm.collectionVariables.set('questionId', pm.response.json().question_id);"] } }]
+        },
+        {
+          "name": "Reject choices without exactly one correct answer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question_text\":\"Invalid question\",\"choices\":[{\"choice_text\":\"A\",\"is_correct\":false},{\"choice_text\":\"B\",\"is_correct\":false}]}"
+            },
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/questions"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('invalid correct-choice count is rejected', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Read question set with nested questions and choices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}?include=questions"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('eager read includes questions and choices', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().questions[0].choices).to.have.length(2); });"] } }]
+        },
+        {
+          "name": "Update question",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"question_text\":\"Updated: which planet is known as the Red Planet?\"}" },
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/questions/{{questionId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('question updated', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().question_text).to.include('Updated'); });"] } }]
+        },
+        {
+          "name": "Upload a PNG cover",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "cover", "type": "file", "src": "postman/fixtures/cover.png" }]
+            },
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/cover"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('cover upload returns server URL', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().cover_url).to.include('/uploads/covers/'); });"] } }]
+        },
+        {
+          "name": "Reject a non-image cover",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "cover", "type": "file", "src": "postman/fixtures/not-a-picture.txt" }]
+            },
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/cover"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('non-image cover rejected', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Empty question-set search is still 200",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets?q=no-such-m2-question-set-{{$timestamp}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('empty search returns an empty page', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data).to.eql([]); pm.expect(pm.response.json().meta.total).to.eql(0); });"] } }]
+        },
+        {
+          "name": "Delete question",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}/questions/{{questionId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('question deleted', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Delete question set",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/question-sets/{{questionSetId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('unused question set deleted', () => pm.response.to.have.status(204));"] } }]
         }
       ]
     }

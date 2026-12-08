@@ -20,6 +20,7 @@ tags:
   - name: Hub Contract
     description: The endpoints every game provides to the Library Game Hub
   - name: Accounts
+  - name: Question Bank
 components:
   securitySchemes:
     bearerAuth:
@@ -140,6 +141,68 @@ components:
         pages:
           type: integer
           example: 3
+    QuestionSet:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        subject:
+          type: string
+          nullable: true
+        is_public:
+          type: boolean
+        host_id:
+          type: integer
+        cover_url:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+    Question:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        set_id:
+          type: integer
+        question_text:
+          type: string
+        tier:
+          type: integer
+        position:
+          type: integer
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionChoice"
+    QuestionChoice:
+      type: object
+      properties:
+        choice_id:
+          type: integer
+        choice_text:
+          type: string
+        is_correct:
+          type: boolean
+        position:
+          type: integer
+    QuestionChoiceInput:
+      type: object
+      required: [choice_text, is_correct]
+      properties:
+        choice_text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        is_correct:
+          type: boolean
 paths:
   /health:
     get:
@@ -378,3 +441,322 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           description: An administrator cannot change their own role
+  /question-sets:
+    get:
+      tags:
+        - Question Bank
+      summary: List the logged-in host's question sets
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: q
+          in: query
+          description: Case-insensitive search over title and subject
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [set_id, title, subject, is_public, created_at]
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: A paginated list; an empty list is still 200
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/QuestionSet"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags:
+        - Question Bank
+      summary: Create a question set
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 150
+                subject:
+                  type: string
+                  maxLength: 60
+                is_public:
+                  type: boolean
+      responses:
+        "201":
+          description: Created question set
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /question-sets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags:
+        - Question Bank
+      summary: Read a question set
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: include
+          in: query
+          description: Include questions and choices in the same database query
+          schema:
+            type: string
+            enum: [questions]
+      responses:
+        "200":
+          description: Question set, optionally with nested questions and choices
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - Question Bank
+      summary: Update question-set metadata
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                subject:
+                  type: string
+                is_public:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated question set
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+    delete:
+      tags:
+        - Question Bank
+      summary: Delete an unused question set
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+  /question-sets/{id}/questions:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags:
+        - Question Bank
+      summary: List a set's questions with choices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Questions ordered by server-assigned position
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Question Bank
+      summary: Add a question and its choices atomically
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question_text, choices]
+              properties:
+                question_text:
+                  type: string
+                tier:
+                  type: integer
+                  minimum: 1
+                choices:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: "#/components/schemas/QuestionChoiceInput"
+      responses:
+        "201":
+          description: Created question with ordered choices
+        "400":
+          description: Invalid question or the choices do not have exactly one correct answer
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+  /question-sets/{id}/questions/{questionId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    patch:
+      tags:
+        - Question Bank
+      summary: Update a question and optionally replace its choices
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_text:
+                  type: string
+                tier:
+                  type: integer
+                choices:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/QuestionChoiceInput"
+      responses:
+        "200":
+          description: Updated question
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+    delete:
+      tags:
+        - Question Bank
+      summary: Delete a question
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+  /question-sets/{id}/cover:
+    put:
+      tags:
+        - Question Bank
+      summary: Upload a question-set cover
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [cover]
+              properties:
+                cover:
+                  type: string
+                  format: binary
+                  description: One PNG or JPEG up to 1 MB
+      responses:
+        "200":
+          description: Updated question set with public cover_url
+        "400":
+          description: Missing or invalid image
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The set is already used by a game and is frozen
+        "413":
+          description: Image exceeds 1 MB
