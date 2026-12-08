@@ -1,18 +1,16 @@
-# Week 15 kit: starter OpenAPI document. The Hub Contract and account endpoints are written for you.
-# Replace every CHANGE_ME, then add one entry under paths for EVERY endpoint of your game
-# (the check needs at least 15 operations, each with a summary and its responses).
 openapi: 3.0.3
 info:
-  title: CHANGE_ME Your Game API
+  title: Quizladder API
   version: 1.0.0
   description: >
-    CHANGE_ME: one paragraph about your game. Implements Hub Contract v1.3. Every error answers { "error": { "code",
-    "message" } }.
+    Quizladder is a multiplayer quiz game played on a shared 100-tile board. Players
+    roll, answer timed questions, resolve punishments, and race to finish. Implements
+    Hub Contract v1.3. Every error answers { "error": { "code", "message" } }.
 
 
     Log in with POST /auth/login, then click Authorize and paste the token.
   contact:
-    name: CHANGE_ME your name (your GitHub username)
+    name: epinbaltazar-cyber
 servers:
   - url: /api/v1
     description: This server
@@ -21,6 +19,7 @@ tags:
     description: The endpoints every game provides to the Library Game Hub
   - name: Accounts
   - name: Question Bank
+  - name: Gameplay
 components:
   securitySchemes:
     bearerAuth:
@@ -203,6 +202,141 @@ components:
           maxLength: 500
         is_correct:
           type: boolean
+    GameplayPlayer:
+      type: object
+      properties:
+        player_id:
+          type: integer
+        nickname:
+          type: string
+        avatar:
+          type: string
+          enum: [RED, BLUE, GREEN, YELLOW]
+        position:
+          type: integer
+          minimum: 1
+          maximum: 100
+        finish_order:
+          type: integer
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+    GameSession:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: '^\d{6}$'
+        set_id:
+          type: integer
+        status:
+          type: string
+          enum: [LOBBY, RUNNING, CLOSED]
+        max_players:
+          type: integer
+          minimum: 2
+          maximum: 4
+        current_position:
+          type: integer
+          description: One-based position of the current question in the selected set.
+        current_player_id:
+          type: integer
+          nullable: true
+        pending_event_type:
+          type: string
+          nullable: true
+          enum: [QUESTION, PUNISHMENT]
+        pending_event_tile:
+          type: integer
+          nullable: true
+        last_roll:
+          type: integer
+          nullable: true
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameplayPlayer"
+    GameplayQuestionChoice:
+      type: object
+      description: Correctness is never included in the live gameplay question.
+      properties:
+        choice_id:
+          type: integer
+        choice_text:
+          type: string
+        position:
+          type: integer
+    GameplayQuestion:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        question_text:
+          type: string
+        position:
+          type: integer
+        expires_at:
+          type: string
+          format: date-time
+        choices:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/GameplayQuestionChoice"
+    CreateGameSession:
+      type: object
+      required: [set_id]
+      properties:
+        set_id:
+          type: integer
+          minimum: 1
+        max_players:
+          type: integer
+          minimum: 2
+          maximum: 4
+          default: 4
+    JoinGameSession:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 24
+    SubmitGameplayAnswer:
+      type: object
+      required: [question_id, choice_id]
+      properties:
+        question_id:
+          type: integer
+        choice_id:
+          type: integer
+    SubmitPunishment:
+      type: object
+      required: [target_player_id, deduction]
+      properties:
+        target_player_id:
+          type: integer
+        deduction:
+          type: integer
+          minimum: 1
+          maximum: 6
+    RollResult:
+      type: object
+      properties:
+        state:
+          $ref: "#/components/schemas/GameSession"
+        roll:
+          type: integer
+          minimum: 1
+          maximum: 6
+        moved_player_id:
+          type: integer
+        final_position:
+          type: integer
 paths:
   /health:
     get:
@@ -760,3 +894,361 @@ paths:
           description: The set is already used by a game and is frozen
         "413":
           description: Image exceeds 1 MB
+  /sessions:
+    get:
+      tags:
+        - Gameplay
+      summary: Check the authenticated gameplay route
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The session routes are available
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Session routes endpoint active
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags:
+        - Gameplay
+      summary: Create a lobby for an owned four-choice question set
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGameSession"
+      responses:
+        "201":
+          description: Lobby created with a unique six-digit code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^\d{6}$'
+    get:
+      tags:
+        - Gameplay
+      summary: Read the current shared game state
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current board, turn, event, and seated players
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Gameplay
+      summary: Advance the question cursor by exactly one
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_position]
+              properties:
+                current_position:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: Updated game state
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/join:
+    post:
+      tags:
+        - Gameplay
+      summary: Join an open lobby using only a nickname
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinGameSession"
+      responses:
+        "201":
+          description: Player seat with server-assigned avatar and tile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameplayPlayer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/start:
+    post:
+      tags:
+        - Gameplay
+      summary: Start a lobby with at least two players
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      responses:
+        "200":
+          description: Running game state with the first roller selected
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/roll:
+    post:
+      tags:
+        - Gameplay
+      summary: Roll the server-generated six-sided die for the current player
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      responses:
+        "200":
+          description: Roll result and updated shared game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RollResult"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/question:
+    get:
+      tags:
+        - Gameplay
+      summary: Read the active question without its correct-answer flag
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      responses:
+        "200":
+          description: Active four-choice question and expiry timestamp
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameplayQuestion"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/answers:
+    post:
+      tags:
+        - Gameplay
+      summary: Submit the current roller's selected question choice
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitGameplayAnswer"
+      responses:
+        "200":
+          description: Server-checked answer, tile adjustment, and updated state
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/events/answer:
+    post:
+      tags:
+        - Gameplay
+      summary: Submit an answer using the event-action alias
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitGameplayAnswer"
+      responses:
+        "200":
+          description: Server-checked answer and updated game state
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/events/punishment:
+    post:
+      tags:
+        - Gameplay
+      summary: Deduct one to six tiles from another seated player
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitPunishment"
+      responses:
+        "200":
+          description: Punishment result and updated state
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sessions/{code}/leaderboard:
+    get:
+      tags:
+        - Gameplay
+      summary: Read finish-order rankings and live positions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Players ordered by finish order, then current tile
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /sessions/{code}/close:
+    post:
+      tags:
+        - Gameplay
+      summary: Close a game after every player has finished
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{6}$'
+      responses:
+        "200":
+          description: Closed game state
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"

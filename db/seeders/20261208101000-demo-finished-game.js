@@ -13,6 +13,7 @@ const questionData = [
       { choice_text: 'Three', is_correct: true },
       { choice_text: 'Four', is_correct: false },
       { choice_text: 'Five', is_correct: false },
+      { choice_text: 'Six', is_correct: false },
     ],
   },
   {
@@ -22,6 +23,7 @@ const questionData = [
       { choice_text: 'Mars', is_correct: true },
       { choice_text: 'Venus', is_correct: false },
       { choice_text: 'Jupiter', is_correct: false },
+      { choice_text: 'Saturn', is_correct: false },
     ],
   },
   {
@@ -31,6 +33,7 @@ const questionData = [
       { choice_text: 'Pacific Ocean', is_correct: true },
       { choice_text: 'Atlantic Ocean', is_correct: false },
       { choice_text: 'Indian Ocean', is_correct: false },
+      { choice_text: 'Arctic Ocean', is_correct: false },
     ],
   },
 ];
@@ -132,9 +135,9 @@ module.exports = {
     if (!session) throw new Error('The finished-game session was not created.');
 
     const playersToCreate = [
-      { school_id: '2099-0001', nickname: 'Maya', score: 95 },
-      { school_id: '2099-0002', nickname: 'Luis', score: 84 },
-      { school_id: '2099-0003', nickname: 'Ana', score: 76 },
+      { school_id: '2099-0001', nickname: 'Maya', score: 95, avatar: 'RED', finish_order: 1 },
+      { school_id: '2099-0002', nickname: 'Luis', score: 84, avatar: 'BLUE', finish_order: 2 },
+      { school_id: '2099-0003', nickname: 'Ana', score: 76, avatar: 'GREEN', finish_order: 3 },
     ];
     await queryInterface.bulkInsert(
       'players',
@@ -143,6 +146,10 @@ module.exports = {
         user_id: userIds.get(player.school_id),
         nickname: player.nickname,
         score: player.score,
+        position: 100,
+        avatar: player.avatar,
+        finish_order: player.finish_order,
+        finished_at: endedAt,
         joined_at: startedAt,
       }))
     );

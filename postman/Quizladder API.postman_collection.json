@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d75b6d2b-4e8d-4c79-9daa-2ff0266a26b5",
     "name": "Quizladder API",
-    "description": "Authentication, role-based account checks, and the M2 question-bank API. Demo credentials are for local development only.",
+    "description": "Authentication, M2 question-bank APIs, and an automated complete M3 board-game flow. Demo credentials are for local development only.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -14,7 +14,21 @@
     { "key": "newPlayerId", "value": "" },
     { "key": "wrongLoginBody", "value": "" },
     { "key": "questionSetId", "value": "" },
-    { "key": "questionId", "value": "" }
+    { "key": "questionId", "value": "" },
+    { "key": "gameQuestionSetId", "value": "" },
+    { "key": "gameCode", "value": "" },
+    { "key": "gameplayToken", "value": "" },
+    { "key": "gameSchoolId", "value": "" },
+    { "key": "gameplayEmail", "value": "" },
+    { "key": "gamePlayerOneId", "value": "" },
+    { "key": "gamePlayerTwoId", "value": "" },
+    { "key": "gameCurrentPlayerId", "value": "" },
+    { "key": "gameCurrentToken", "value": "" },
+    { "key": "gameQuestionId", "value": "" },
+    { "key": "gameChoiceId", "value": "" },
+    { "key": "gameTargetId", "value": "" },
+    { "key": "gameRollCount", "value": "0" },
+    { "key": "gameNextQuestionPosition", "value": "2" }
   ],
   "item": [
     {
@@ -353,6 +367,156 @@
             "url": "{{baseUrl}}/auth/login"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('login credentials must be text', () => pm.response.to.have.status(400));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Play a whole game (M3)",
+      "item": [
+        {
+          "name": "Register gameplay player",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const suffix = String(Math.floor(Date.now() / 1000) % 9000 + 1000);", "pm.collectionVariables.set('gameSchoolId', '2099-' + suffix);", "pm.collectionVariables.set('gameplayEmail', 'gameplay-' + suffix + '@example.test');"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gameplay player registered', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('PLAYER'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{gameSchoolId}}\",\"full_name\":\"Postman Gameplay Player\",\"email\":\"{{gameplayEmail}}\",\"password\":\"Strong-Pass-2026\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login gameplay player",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{gameSchoolId}}\",\"password\":\"Strong-Pass-2026\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gameplay player login returns a token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('PLAYER'); });", "pm.collectionVariables.set('gameplayToken', pm.response.json().token);"] } }]
+        },
+        {
+          "name": "Create gameplay question set",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Postman Gameplay {{$timestamp}}\",\"subject\":\"Science\"}" },
+            "url": "{{baseUrl}}/question-sets"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gameplay question set created', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().id).to.be.a('number'); });", "pm.collectionVariables.set('gameQuestionSetId', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Add four-choice gameplay question",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"question_text\":\"Which planet is known as the Red Planet?\",\"tier\":1,\"choices\":[{\"choice_text\":\"Mars\",\"is_correct\":true},{\"choice_text\":\"Venus\",\"is_correct\":false},{\"choice_text\":\"Jupiter\",\"is_correct\":false},{\"choice_text\":\"Saturn\",\"is_correct\":false}]}" },
+            "url": "{{baseUrl}}/question-sets/{{gameQuestionSetId}}/questions"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gameplay question has four choices', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().choices).to.have.length(4); });"] } }]
+        },
+        {
+          "name": "Create gameplay lobby",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"set_id\":{{gameQuestionSetId}},\"max_players\":2}" },
+            "url": "{{baseUrl}}/sessions"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gameplay lobby receives a six-digit code', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().code).to.match(/^\\d{6}$/); });", "pm.collectionVariables.set('gameCode', pm.response.json().code);", "pm.collectionVariables.set('gameRollCount', '0');"] } }]
+        },
+        {
+          "name": "Join first gameplay player",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{playerToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nickname\":\"Roller {{$timestamp}}\"}" },
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/join"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('first gameplay player receives a server avatar', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().avatar).to.be.oneOf(['RED', 'BLUE', 'GREEN', 'YELLOW']); });", "pm.collectionVariables.set('gamePlayerOneId', pm.response.json().player_id);"] } }]
+        },
+        {
+          "name": "Join second gameplay player",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gameplayToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nickname\":\"Player {{$timestamp}}\"}" },
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/join"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('second gameplay player has a distinct server avatar', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().player_id).not.to.eql(pm.collectionVariables.get('gamePlayerOneId')); });", "pm.collectionVariables.set('gamePlayerTwoId', pm.response.json().player_id);"] } }]
+        },
+        {
+          "name": "Start gameplay",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/start"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const state = pm.response.json();", "pm.test('game starts with a roller and question cursor', () => { pm.response.to.have.status(200); pm.expect(state.status).to.eql('RUNNING'); pm.expect(state.current_position).to.eql(1); });", "pm.collectionVariables.set('gameCurrentPlayerId', String(state.current_player_id));", "pm.collectionVariables.set('gameCurrentToken', String(state.current_player_id) === String(pm.collectionVariables.get('gamePlayerOneId')) ? pm.collectionVariables.get('playerToken') : pm.collectionVariables.get('gameplayToken'));", "pm.execution.setNextRequest('Roll current turn');"] } }]
+        },
+        {
+          "name": "Roll current turn",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gameCurrentToken}}" }],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/roll"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const result = pm.response.json();", "pm.test('server die returns a six-sided roll and shared state', () => { pm.response.to.have.status(200); pm.expect(result.roll).to.be.within(1, 6); pm.expect(result.state).to.be.an('object'); });", "const state = result.state || {};", "const rolls = Number(pm.collectionVariables.get('gameRollCount') || 0) + 1;", "pm.collectionVariables.set('gameRollCount', String(rolls));", "pm.collectionVariables.set('gameCurrentPlayerId', String(state.current_player_id));", "if (state.current_player_id !== null && state.current_player_id !== undefined) pm.collectionVariables.set('gameCurrentToken', String(state.current_player_id) === String(pm.collectionVariables.get('gamePlayerOneId')) ? pm.collectionVariables.get('playerToken') : pm.collectionVariables.get('gameplayToken'));", "if (!result.state) pm.execution.setNextRequest('Create question set');", "else if (state.status === 'CLOSED') pm.execution.setNextRequest('Read gameplay leaderboard');", "else if (rolls >= 500) { pm.test('the complete game ends within 500 rolls', () => pm.expect(state.status).to.eql('CLOSED')); pm.execution.setNextRequest('Create question set'); }", "else if (state.pending_event_type === 'QUESTION') pm.execution.setNextRequest('Get current gameplay question');", "else if (state.pending_event_type === 'PUNISHMENT') pm.execution.setNextRequest('Resolve gameplay punishment');", "else pm.execution.setNextRequest('Roll current turn');"] } }]
+        },
+        {
+          "name": "Get current gameplay question",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gameCurrentToken}}" }],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/question"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const question = pm.response.json();", "pm.test('live question hides correctness and has four choices', () => { pm.response.to.have.status(200); pm.expect(question.choices).to.have.length(4); question.choices.forEach((choice) => pm.expect(choice).not.to.have.property('is_correct')); });", "pm.collectionVariables.set('gameQuestionId', question.question_id);", "pm.collectionVariables.set('gameChoiceId', question.choices[0].choice_id);", "pm.execution.setNextRequest('Submit current gameplay answer');"] } }]
+        },
+        {
+          "name": "Submit current gameplay answer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gameCurrentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"question_id\":{{gameQuestionId}},\"choice_id\":{{gameChoiceId}}}" },
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/answers"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const result = pm.response.json();", "pm.test('gameplay answer is checked by the server', () => { pm.response.to.have.status(200); pm.expect(result.outcome).to.be.oneOf(['CORRECT', 'WRONG']); });", "const state = result.state;", "pm.collectionVariables.set('gameCurrentPlayerId', String(state.current_player_id));", "if (state.current_player_id !== null) pm.collectionVariables.set('gameCurrentToken', String(state.current_player_id) === String(pm.collectionVariables.get('gamePlayerOneId')) ? pm.collectionVariables.get('playerToken') : pm.collectionVariables.get('gameplayToken'));", "pm.execution.setNextRequest('Advance gameplay question');"] } }]
+        },
+        {
+          "name": "Advance gameplay question",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const current = Number(pm.collectionVariables.get('gameCurrentPosition') || 1);", "pm.collectionVariables.set('gameNextQuestionPosition', String(current + 1));"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('host can advance one question or receive the exhausted-set conflict', () => { if (pm.response.code === 200) pm.expect(body.current_position).to.eql(Number(pm.collectionVariables.get('gameNextQuestionPosition'))); else { pm.expect(pm.response.code).to.eql(409); pm.expect(body.error.code).to.eql('NO_MORE_QUESTIONS'); } });", "if (pm.response.code === 200) { pm.collectionVariables.set('gameCurrentPosition', body.current_position); pm.collectionVariables.set('gameCurrentPlayerId', String(body.current_player_id)); if (body.current_player_id !== null) pm.collectionVariables.set('gameCurrentToken', String(body.current_player_id) === String(pm.collectionVariables.get('gamePlayerOneId')) ? pm.collectionVariables.get('playerToken') : pm.collectionVariables.get('gameplayToken')); }", "pm.execution.setNextRequest('Roll current turn');"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"current_position\":{{gameNextQuestionPosition}}}" },
+            "url": "{{baseUrl}}/sessions/{{gameCode}}"
+          }
+        },
+        {
+          "name": "Resolve gameplay punishment",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const current = String(pm.collectionVariables.get('gameCurrentPlayerId'));", "const first = String(pm.collectionVariables.get('gamePlayerOneId'));", "pm.collectionVariables.set('gameTargetId', current === first ? pm.collectionVariables.get('gamePlayerTwoId') : pm.collectionVariables.get('gamePlayerOneId'));"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["const result = pm.response.json();", "pm.test('punishment deducts tiles from another player', () => { pm.response.to.have.status(200); pm.expect(result.deduction).to.be.within(1, 6); });", "const state = result.state;", "pm.collectionVariables.set('gameCurrentPlayerId', String(state.current_player_id));", "if (state.current_player_id !== null) pm.collectionVariables.set('gameCurrentToken', String(state.current_player_id) === String(pm.collectionVariables.get('gamePlayerOneId')) ? pm.collectionVariables.get('playerToken') : pm.collectionVariables.get('gameplayToken'));", "pm.execution.setNextRequest('Roll current turn');"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gameCurrentToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"target_player_id\":{{gameTargetId}},\"deduction\":1}" },
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/events/punishment"
+          }
+        },
+        {
+          "name": "Read gameplay leaderboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/leaderboard?limit=10"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('finished leaderboard follows finish order', () => { pm.response.to.have.status(200); const players = pm.response.json().players; pm.expect(players).to.have.length(2); pm.expect(players.map((player) => player.finish_order)).to.eql([1, 2]); });", "pm.execution.setNextRequest('Close gameplay session');"] } }]
+        },
+        {
+          "name": "Close gameplay session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/close"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('finished gameplay session closes cleanly', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('CLOSED'); });", "pm.execution.setNextRequest('Create question set');"] } }]
         }
       ]
     },

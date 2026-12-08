@@ -4,6 +4,26 @@ const constraints = {
     code: 'NICKNAME_TAKEN',
     message: 'That nickname is already used in this game.',
   },
+  uq_players_session_nickname: {
+    status: 409,
+    code: 'NICKNAME_TAKEN',
+    message: 'That nickname is already used in this game.',
+  },
+  uq_players_session_user: {
+    status: 409,
+    code: 'PLAYER_ALREADY_JOINED',
+    message: 'You already joined this game.',
+  },
+  uq_players_session_avatar: {
+    status: 409,
+    code: 'AVATAR_UNAVAILABLE',
+    message: 'That avatar is already used in this game.',
+  },
+  uq_answers_player_question: {
+    status: 409,
+    code: 'ANSWER_ALREADY_SUBMITTED',
+    message: 'You have already answered this question.',
+  },
   game_sessions_set_id_fkey: {
     status: 409,
     code: 'QUESTION_SET_IN_USE',
