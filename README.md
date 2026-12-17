@@ -15,6 +15,15 @@ https://quizladder-api-epinbaltazar.onrender.com/api/v1
 
 This is my own build of my group's game concept. Every commit in this repository was made by me, with Git, on my own computer or in my own Codespace.
 
+## Portfolio documentation
+
+- [Technical specification](docs/technical-spec.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [API reference](docs/api-reference.md)
+- [User guide](docs/user-guide.md)
+- [SE2 handoff](docs/se2-handoff.md)
+- [Architecture and design diagrams](docs/diagrams/)
+
 ## Deploying to Render
 
 This repository includes a Render Blueprint in [`render.yaml`](render.yaml). To deploy:
