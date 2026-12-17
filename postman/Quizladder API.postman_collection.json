@@ -2,11 +2,17 @@
   "info": {
     "_postman_id": "d75b6d2b-4e8d-4c79-9daa-2ff0266a26b5",
     "name": "Quizladder API",
-    "description": "Authentication, M2 question-bank APIs, and an automated complete M3 board-game flow. Demo credentials are for local development only.",
+    "description": "Authentication, M2 question-bank APIs, and an automated complete M3 board-game flow. For local runs, start the API with npm run dev. The default credentials are for local development only. For deployed environments, override adminSchoolId/adminPassword, hostSchoolId/hostPassword, and playerSchoolId/playerPassword in the selected Postman environment; Render does not seed demo accounts.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3001/api/v1" },
+    { "key": "adminSchoolId", "value": "2099-0004" },
+    { "key": "adminPassword", "value": "Aklat-Demo-2026" },
+    { "key": "hostSchoolId", "value": "2099-0001" },
+    { "key": "hostPassword", "value": "Aklat-Demo-2026" },
+    { "key": "playerSchoolId", "value": "2099-0002" },
+    { "key": "playerPassword", "value": "Aklat-Demo-2026" },
     { "key": "adminToken", "value": "" },
     { "key": "hostToken", "value": "" },
     { "key": "playerToken", "value": "" },
@@ -35,34 +41,34 @@
       "name": "Log in (run this folder first)",
       "item": [
         {
-          "name": "Demo admin login",
+          "name": "Admin login",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-0004\",\"password\":\"Aklat-Demo-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{adminSchoolId}}\",\"password\":\"{{adminPassword}}\"}" },
             "url": "{{baseUrl}}/auth/login"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('admin login returns a token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string'); });", "pm.collectionVariables.set('adminToken', pm.response.json().token);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const adminLoginResponse = pm.response;", "if (!adminLoginResponse || typeof adminLoginResponse.code !== 'number') { pm.collectionVariables.unset('adminToken'); console.error('No HTTP response from API; check baseUrl and start the API.'); pm.execution.setNextRequest(null); } else { const adminLoginData = adminLoginResponse.json(); const adminLoginValid = adminLoginResponse.code === 200 && typeof adminLoginData.token === 'string' && adminLoginData.user.role === 'ADMIN'; pm.test('admin login returns an admin token', () => { pm.response.to.have.status(200); pm.expect(adminLoginData.user.role).to.eql('ADMIN'); pm.expect(adminLoginData.token).to.be.a('string'); }); if (adminLoginValid) pm.collectionVariables.set('adminToken', adminLoginData.token); else pm.execution.setNextRequest(null); }"] } }]
         },
         {
-          "name": "Demo host login",
+          "name": "Host login",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-0001\",\"password\":\"Aklat-Demo-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{hostSchoolId}}\",\"password\":\"{{hostPassword}}\"}" },
             "url": "{{baseUrl}}/auth/login"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('host login returns a token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('HOST'); });", "pm.collectionVariables.set('hostToken', pm.response.json().token);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hostLoginResponse = pm.response;", "if (!hostLoginResponse || typeof hostLoginResponse.code !== 'number') { pm.collectionVariables.unset('hostToken'); console.error('No HTTP response from API; check baseUrl and start the API.'); pm.execution.setNextRequest(null); } else { const hostLoginData = hostLoginResponse.json(); const hostLoginValid = hostLoginResponse.code === 200 && typeof hostLoginData.token === 'string' && hostLoginData.user.role === 'HOST'; pm.test('host login returns a host token', () => { pm.response.to.have.status(200); pm.expect(hostLoginData.user.role).to.eql('HOST'); pm.expect(hostLoginData.token).to.be.a('string'); }); if (hostLoginValid) pm.collectionVariables.set('hostToken', hostLoginData.token); else pm.execution.setNextRequest(null); }"] } }]
         },
         {
-          "name": "Demo player login",
+          "name": "Player login",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-0002\",\"password\":\"Aklat-Demo-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{playerSchoolId}}\",\"password\":\"{{playerPassword}}\"}" },
             "url": "{{baseUrl}}/auth/login"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('player login returns a token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('PLAYER'); });", "pm.collectionVariables.set('playerToken', pm.response.json().token);"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const playerLoginResponse = pm.response;", "if (!playerLoginResponse || typeof playerLoginResponse.code !== 'number') { pm.collectionVariables.unset('playerToken'); console.error('No HTTP response from API; check baseUrl and start the API.'); pm.execution.setNextRequest(null); } else { const playerLoginData = playerLoginResponse.json(); const playerLoginValid = playerLoginResponse.code === 200 && typeof playerLoginData.token === 'string' && playerLoginData.user.role === 'PLAYER'; pm.test('player login returns a player token', () => { pm.response.to.have.status(200); pm.expect(playerLoginData.user.role).to.eql('PLAYER'); pm.expect(playerLoginData.token).to.be.a('string'); }); if (playerLoginValid) pm.collectionVariables.set('playerToken', playerLoginData.token); else pm.execution.setNextRequest(null); }"] } }]
         }
       ]
     },
@@ -74,17 +80,20 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-9001\",\"full_name\":\"Postman Player\",\"email\":\"postman.player@example.test\",\"password\":\"Strong-Pass-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{accountSchoolId}}\",\"full_name\":\"Postman Player\",\"email\":\"{{accountEmail}}\",\"password\":\"Strong-Pass-2026\"}" },
             "url": "{{baseUrl}}/auth/register"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('registration creates a public account', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.school_id).to.eql('2099-9001'); pm.expect(pm.response.json().user).not.to.have.property('password_hash'); });", "pm.collectionVariables.set('newPlayerId', pm.response.json().user.user_id);"] } }]
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const suffix = String(Math.floor(Date.now() % 9000) + 1000);", "pm.collectionVariables.set('accountSchoolId', '2099-' + suffix);", "pm.collectionVariables.set('accountEmail', 'postman.' + suffix + '@example.test');", "pm.collectionVariables.set('roleTestSchoolId', '2099-' + String((Number(suffix) - 999) % 9000 + 1000));", "pm.collectionVariables.set('roleTestEmail', 'role.test.' + suffix + '@example.test');"] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('registration creates a public account', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.school_id).to.eql(pm.collectionVariables.get('accountSchoolId')); pm.expect(pm.response.json().user).not.to.have.property('password_hash'); });", "if (pm.response.code === 201) pm.collectionVariables.set('newPlayerId', pm.response.json().user.user_id);"] } }
+          ]
         },
         {
           "name": "Same school ID (409)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-9001\",\"full_name\":\"Duplicate School\",\"email\":\"other.school@example.test\",\"password\":\"Strong-Pass-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{accountSchoolId}}\",\"full_name\":\"Duplicate School\",\"email\":\"other.school@example.test\",\"password\":\"Strong-Pass-2026\"}" },
             "url": "{{baseUrl}}/auth/register"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('duplicate school ID is a conflict', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error.code).to.eql('SCHOOL_ID_TAKEN'); });"] } }]
@@ -94,7 +103,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-9002\",\"full_name\":\"Role Test\",\"email\":\"role.test@example.test\",\"password\":\"Strong-Pass-2026\",\"role\":\"ADMIN\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{roleTestSchoolId}}\",\"full_name\":\"Role Test\",\"email\":\"{{roleTestEmail}}\",\"password\":\"Strong-Pass-2026\",\"role\":\"ADMIN\"}" },
             "url": "{{baseUrl}}/auth/register"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('registration cannot assign a privileged role', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('PLAYER'); });"] } }]
@@ -184,7 +193,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\"school_id\":\"2099-9001\",\"password\":\"Strong-Pass-2026\"}" },
+            "body": { "mode": "raw", "raw": "{\"school_id\":\"{{accountSchoolId}}\",\"password\":\"Strong-Pass-2026\"}" },
             "url": "{{baseUrl}}/auth/login"
           },
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('registered player receives a bearer token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('PLAYER'); });", "pm.collectionVariables.set('newPlayerToken', pm.response.json().token);"] } }]
@@ -196,7 +205,7 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{newPlayerToken}}" }],
             "url": "{{baseUrl}}/auth/me"
           },
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('me returns the logged-in user without a hash', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.school_id).to.eql('2099-9001'); pm.expect(pm.response.text()).not.to.match(/password|\\$2[aby]\\$/i); });"] } }]
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('me returns the logged-in user without a hash', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.school_id).to.eql(pm.collectionVariables.get('accountSchoolId')); pm.expect(pm.response.text()).not.to.match(/password|\\$2[aby]\\$/i); });"] } }]
         },
         {
           "name": "Me with no token (401)",

@@ -1,12 +1,30 @@
 # [Quizladder] API
 
+[![CS 313 check](https://github.com/epinbaltazar-cyber/Quizladder-api/actions/workflows/check.yml/badge.svg)](https://github.com/epinbaltazar-cyber/Quizladder-api/actions/workflows/check.yml)
+
 Backend API for **[Quizladder]**, a tournament game for the SorSU Bulan Campus library.
 CS 313 Software Engineering 1, A.Y. 2026-2027.
+
+Live API:
+https://quizladder-api-epinbaltazar.onrender.com/api/v1
+
+**Swagger UI:** [Live API documentation](https://quizladder-api-epinbaltazar.onrender.com/api/v1/docs/)
 
 - Developer: [Rainier Barintos] ([Epinbaltazar-cyber]), BSCS [3-1]
 - Group and game concept: [Group 8]
 
 This is my own build of my group's game concept. Every commit in this repository was made by me, with Git, on my own computer or in my own Codespace.
+
+## Deploying to Render
+
+This repository includes a Render Blueprint in [`render.yaml`](render.yaml). To deploy:
+
+1. Push the `feature/deploy` branch to GitHub.
+2. In Render, select **New > Blueprint** and connect this repository.
+3. Set the `HUB_API_KEY`, `CORS_ORIGINS`, `ADMIN_SCHOOL_ID`, and `ADMIN_PASSWORD` environment variables when prompted.
+4. Deploy the Blueprint to create the API service and PostgreSQL database.
+
+The live service is [deployed at `/api/v1`](https://quizladder-api-epinbaltazar.onrender.com/api/v1), and its interactive Swagger documentation is available at [`/docs/`](https://quizladder-api-epinbaltazar.onrender.com/api/v1/docs/).
 
 ## Tech stack
 
@@ -81,7 +99,8 @@ Render's `start:render` command applies migrations, creates the administrator fr
 seeders. Keep the admin password, Hub key, and allowed origins in Render's
 environment settings, not in this repository.
 
-## Interactive API documentation
+
+
 
 Start the API with `npm run dev`, then open the public Swagger UI at
 `http://localhost:3001/api/v1/docs/`. The OpenAPI 3 document is also available
